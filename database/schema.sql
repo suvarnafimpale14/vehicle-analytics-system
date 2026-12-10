@@ -1,38 +1,38 @@
--- PostgreSQL Schema Reference for Real-Time Vehicle Analytics Pipeline
--- Managed via Alembic migrations in database/migrations/
+
+-- Vehicle Analytics System Database
 
 CREATE TABLE IF NOT EXISTS streams (
-    id VARCHAR(100) PRIMARY KEY,
-    name VARCHAR(150) NOT NULL,
-    source_type VARCHAR(20) NOT NULL,
-    source_uri VARCHAR(500) NOT NULL,
-    rtsp_url VARCHAR(500) NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'idle',
-    counting_line JSONB NOT NULL,
-    last_error TEXT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS ix_streams_status ON streams (status);
-
-CREATE TABLE IF NOT EXISTS vehicle_events (
     id SERIAL PRIMARY KEY,
-    vehicle_id INTEGER NOT NULL,
-    vehicle_type VARCHAR(30) NOT NULL,
-    vehicle_color VARCHAR(30) NOT NULL DEFAULT 'unknown',
-    color_confidence DOUBLE PRECISION NOT NULL DEFAULT 0.0,
-    confidence DOUBLE PRECISION NOT NULL,
-    direction VARCHAR(20) NOT NULL,
-    timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    stream_id VARCHAR(100) NOT NULL REFERENCES streams(id) ON DELETE CASCADE
+    camera_name VARCHAR(100) NOT NULL,
+    location VARCHAR(200),
+    rtsp_url TEXT,
+    status VARCHAR(20) DEFAULT 'inactive',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_vehicle_id ON vehicle_events (vehicle_id);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_vehicle_type ON vehicle_events (vehicle_type);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_vehicle_color ON vehicle_events (vehicle_color);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_direction ON vehicle_events (direction);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_timestamp ON vehicle_events (timestamp);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_stream_id ON vehicle_events (stream_id);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_stream_ts ON vehicle_events (stream_id, timestamp);
-CREATE INDEX IF NOT EXISTS ix_vehicle_events_type_color ON vehicle_events (vehicle_type, vehicle_color);
+CREATE TABLE IF NOT EXISTS vehicles (
+    id SERIAL PRIMARY KEY,
+    vehicle_type VARCHAR(50) NOT NULL,
+    vehicle_color VARCHAR(50),
+    confidence FLOAT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS detection_events (
+    id SERIAL PRIMARY KEY,
+    vehicle_id INTEGER REFERENCES vehicles(id),
+    stream_id INTEGER REFERENCES streams(id),
+    direction VARCHAR(20),
+    detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Indexes for faster analytics queries
+
+CREATE INDEX IF NOT EXISTS idx_vehicle_type
+ON vehicles(vehicle_type);
+
+CREATE INDEX IF NOT EXISTS idx_detection_time
+ON detection_events(detected_at);
+
+CREATE INDEX IF NOT EXISTS idx_detection_vehicle
+ON detection_events(vehicle_id);

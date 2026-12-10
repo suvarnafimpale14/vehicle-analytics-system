@@ -1,30 +1,70 @@
-"""Analytics summary endpoints."""
-
-from datetime import date
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy import func
 
-from app.api.deps import get_analytics_service, get_stream_service
-from app.schemas.vehicle import AnalyticsSummaryResponse
-from app.services.analytics_service import AnalyticsService
-from app.services.stream_service import StreamService
+from app.core.database import get_db
+from app.models.vehicle import Vehicle
 
-router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
+router = APIRouter(
+    prefix="/api/analytics",
+    tags=["Vehicle Analytics"]
+)
 
 
-@router.get("/summary", response_model=AnalyticsSummaryResponse)
-def get_analytics_summary(
-    stream_id: str | None = None,
-    start_date: date | None = None,
-    end_date: date | None = None,
-    analytics_service: AnalyticsService = Depends(get_analytics_service),
-    stream_service: StreamService = Depends(get_stream_service),
-) -> AnalyticsSummaryResponse:
-    """Return aggregated dashboard KPIs and date-wise breakdown."""
-    return analytics_service.get_summary(
-        stream_id=stream_id,
-        start_date=start_date,
-        end_date=end_date,
-        active_streams=stream_service.count_active(),
-        total_streams=stream_service.count_total(),
+@router.get("/summary")
+def get_analytics_summary(db: Session = Depends(get_db)):
+
+    # Total detected vehicles
+    total_vehicles = (
+        db.query(func.count(Vehicle.id)).scalar() or 0
     )
+
+    # Count vehicles by type
+    vehicle_counts = (
+        db.query(
+            Vehicle.vehicle_type,
+            func.count(Vehicle.id)
+        )
+        .group_by(Vehicle.vehicle_type)
+        .all()
+    )
+
+    # Average detection confidence
+    average_confidence = (
+        db.query(func.avg(Vehicle.confidence)).scalar()
+    )
+
+    # Convert results into a dictionary
+    vehicle_distribution = {
+        vehicle_type: count
+        for vehicle_type, count in vehicle_counts
+    }
+
+    return {
+        "total_vehicles": total_vehicles,
+        "vehicle_distribution": vehicle_distribution,
+        "average_confidence": round(
+            float(average_confidence), 3
+        ) if average_confidence is not None else 0
+    }
+
+
+@router.get("/vehicle-count")
+def get_vehicle_count(db: Session = Depends(get_db)):
+
+    counts = (
+        db.query(
+            Vehicle.vehicle_type,
+            func.count(Vehicle.id)
+        )
+        .group_by(Vehicle.vehicle_type)
+        .all()
+    )
+
+    return {
+        "vehicle_counts": {
+            vehicle_type: count
+            for vehicle_type, count in counts
+        }
+    }

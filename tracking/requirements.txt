@@ -1,3 +1,0 @@
-# Phase 6: Vehicle Tracking & Counting
-numpy>=2.0.0
-scipy>=1.14.0
